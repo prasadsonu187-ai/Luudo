@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D World Compass | Professional</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            background: #000;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            touch-action: pan-y pinch-zoom;
+        }
+
+        /* Loading Screen */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(145deg, #0a0f1e, #030614);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.8s ease-out;
+        }
+
+        .loader-3d {
+            width: 120px;
+            height: 120px;
+            position: relative;
+            transform-style: preserve-3d;
+            animation: rotate3D 2s infinite linear;
+        }
+
+        .loader-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, #3b82f6, #8b5cf6);
+            opacity: 0.8;
+            border: 2px solid rgba(255,255,255,0.3);
+        }
+
+        .loader-face.front { transform: translateZ(60px); }
+        .loader-face.back { transform: rotateY(180deg) translateZ(60px); }
+        .loader-face.right { transform: rotateY(90deg) translateZ(60px); }
+        .loader-face.left { transform: rotateY(-90deg) translateZ(60px); }
+        .loader-face.top { transform: rotateX(90deg) translateZ(60px); }
+        .loader-face.bottom { transform: rotateX(-90deg) translateZ(60px); }
+
+        .loader-text {
+            color: white;
+            text-align: center;
+            margin-top: 30px;
+            font-size: 20px;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px #3b82f6;
+        }
+
+        .progress-ring {
+            width: 200px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin: 30px auto 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            animation: progress 2s ease-out forwards;
+        }
+
+        /* Main Container */
+        #app {
+            width: 100%;
+            max-width: 420px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            position: relative;
+        }
+
+        /* 3D Compass Card */
+        .compass-3d {
+            background: rgba(10, 15, 30, 0.85);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-radius: 50px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(59, 130, 246, 0.2);
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 10px;
+        }
+
+        .app-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            font-weight: 500;
+            font-size: 18px;
+        }
+
+        .world-badge {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-size: 12px;
+            color: white;
+            font-weight: 600;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Compass Container with World Map Background */
+        .compass-world {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 10px auto 20px;
+            border-radius: 50%;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500"><rect width="1000" height="500" fill="%230a1a3a"/><path d="M200,250 Q300,200 400,250 T600,250 T800,200" stroke="%2340a0ff" stroke-width="2" fill="none" opacity="0.6"/><path d="M150,200 Q250,150 350,200 T550,200 T750,150" stroke="%2360b0ff" stroke-width="1.5" fill="none" opacity="0.5"/><path d="M250,300 Q350,280 450,300 T650,300 T850,280" stroke="%232080ff" stroke-width="2" fill="none" opacity="0.6"/><circle cx="400" cy="200" r="5" fill="%23ffd700" opacity="0.8"/><circle cx="600" cy="250" r="5" fill="%23ffd700" opacity="0.8"/><circle cx="300" cy="300" r="5" fill="%23ffd700" opacity="0.8"/><circle cx="700" cy="200" r="5" fill="%23ffd700" opacity="0.8"/><circle cx="500" cy="150" r="5" fill="%23ffd700" opacity="0.8"/><text x="200" y="100" fill="white" font-size="12" opacity="0.5">🌍</text><text x="700" y="400" fill="white" font-size="12" opacity="0.5">🌎</text><text x="400" y="400" fill="white" font-size="12" opacity="0.5">🌏</text></svg>');
+            background-size: cover;
+            background-position: center;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8), 0 20px 30px rgba(0,0,0,0.6);
+            border: 3px solid rgba(255,255,255,0.15);
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+        }
+
+        /* Compass Rose with all directions */
+        .compass-rose {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            transform-style: preserve-3d;
+        }
+
+        /* Direction markers - all 8 major directions */
+        .dir-marker {
+            position: absolute;
+            font-weight: 800;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8), 0 0 5px rgba(255,255,255,0.5);
+            z-index: 20;
+            font-size: 18px;
+            transform-style: preserve-3d;
+            transition: text-shadow 0.3s;
+        }
+
+        .dir-marker.n { 
+            top: 12px; 
+            left: 50%; 
+            transform: translateX(-50%);
+            color: #ff4d4d;
+            font-size: 24px;
+        }
+        .dir-marker.ne { 
+            top: 30px; 
+            right: 30px; 
+            color: #ffaa33;
+        }
+        .dir-marker.e { 
+            right: 12px; 
+            top: 50%; 
+            transform: translateY(-50%);
+            color: #ffffff;
+        }
+        .dir-marker.se { 
+            bottom: 30px; 
+            right: 30px; 
+            color: #66ccff;
+        }
+        .dir-marker.s { 
+            bottom: 12px; 
+            left: 50%; 
+            transform: translateX(-50%);
+            color: #ffffff;
+            font-size: 20px;
+        }
+        .dir-marker.sw { 
+            bottom: 30px; 
+            left: 30px; 
+            color: #66ccff;
+        }
+        .dir-marker.w { 
+            left: 12px; 
+            top: 50%; 
+            transform: translateY(-50%);
+            color: #ffffff;
+        }
+        .dir-marker.nw { 
+            top: 30px; 
+            left: 30px; 
+            color: #ffaa33;
+        }
+
+        /* 3D Needle with depth */
+        .needle-3d {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            transform-style: preserve-3d;
+            transition: transform 0.1s cubic-bezier(0.18, 0.89, 0.32, 1.08);
+            will-change: transform;
+        }
+
+        .north-pointer {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateZ(10px);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-bottom: 90px solid #ff4d4d;
+            filter: drop-shadow(0 10px 15px rgba(255, 77, 77, 0.6));
+            z-index: 30;
+            transform-style: preserve-3d;
+        }
+
+        .south-pointer {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateZ(8px);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 90px solid #e0e0e0;
+            filter: drop-shadow(0 -10px 15px rgba(255, 255, 255, 0.3));
+            z-index: 30;
+            transform-style: preserve-3d;
+        }
+
+        .east-west-bar {
+            position: absolute;
+            width: 120px;
+            height: 12px;
+            background: linear-gradient(90deg, #ffaa33, #66ccff);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(90deg) translateZ(5px);
+            border-radius: 20px;
+            opacity: 0.7;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+
+        .center-sphere {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle at 30% 30%, #ffd700, #b8860b);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) translateZ(20px);
+            box-shadow: 0 0 30px #ffd700, 0 10px 20px rgba(0,0,0,0.5);
+            z-index: 40;
+            border: 2px solid rgba(255,255,255,0.5);
+        }
+
+        /* Digital Display */
+        .info-panel {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 30px;
+            padding: 20px;
+            margin-top: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .heading-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 5px;
+        }
+
+        .heading-value {
+            font-size: 72px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #aaccff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            line-height: 1;
+            text-shadow: 0 0 30px rgba(59, 130, 246, 0.5);
+        }
+
+        .heading-symbol {
+            font-size: 32px;
+            color: #64748b;
+        }
+
+        .direction-large {
+            font-size: 48px;
+            font-weight: 800;
+            color: #3b82f6;
+            text-align: center;
+            margin-top: 5px;
+            text-shadow: 0 0 20px #3b82f6;
+        }
+
+        .sensor-badge {
+            display: inline-block;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 14px;
+            color: #4ade80;
+            border: 1px solid #4ade80;
+            margin: 10px auto;
+            text-align: center;
+            width: fit-content;
+        }
+
+        /* Control Button */
+        .action-btn {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border: none;
+            color: white;
+            font-size: 20px;
+            font-weight: 600;
+            padding: 18px 36px;
+            border-radius: 50px;
+            width: 100%;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 15px 30px rgba(59, 130, 246, 0.4);
+            margin: 15px 0;
+            border: 1px solid rgba(255,255,255,0.2);
+            letter-spacing: 1px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.97);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .hint {
+            color: #94a3b8;
+            font-size: 14px;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        /* Ad Container */
+        .ad-space {
+            background: rgba(20, 25, 40, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 30px;
+            padding: 15px;
+            margin-top: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .ad-label {
+            color: #64748b;
+            font-size: 10px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        .ad-box {
+            min-height: 100px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px dashed #3b82f6;
+        }
+
+        .ad-placeholder {
+            text-align: center;
+            color: #94a3b8;
+            padding: 15px;
+        }
+
+        .ad-placeholder strong {
+            color: #3b82f6;
+            display: block;
+            margin: 5px 0;
+        }
+
+        .error-box {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fecaca;
+            padding: 12px;
+            border-radius: 30px;
+            text-align: center;
+            margin: 10px 0;
+            display: none;
+        }
+
+        .footer {
+            text-align: center;
+            color: #334155;
+            font-size: 10px;
+            margin-top: 15px;
+        }
+
+        @keyframes rotate3D {
+            0% { transform: rotateX(0deg) rotateY(0deg); }
+            100% { transform: rotateX(360deg) rotateY(360deg); }
+        }
+
+        @keyframes progress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+
+        .fade-out {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        /* 3D tilt effect on compass */
+        .compass-world.tilt {
+            transform: rotateX(5deg) rotateY(5deg);
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Loading Screen -->
+    <div id="loading-screen">
+        <div style="text-align: center;">
+            <div class="loader-3d">
+                <div class="loader-face front"></div>
+                <div class="loader-face back"></div>
+                <div class="loader-face right"></div>
+                <div class="loader-face left"></div>
+                <div class="loader-face top"></div>
+                <div class="loader-face bottom"></div>
+            </div>
+            <div class="loader-text">3D WORLD COMPASS</div>
+            <div class="progress-ring">
+                <div class="progress-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app">
+        <div class="compass-3d">
+            <div class="header">
+                <div class="app-title">
+                    <span>🌐 3D WORLD</span>
+                </div>
+                <div class="world-badge" id="statusBadge">
+                    ⚡ READY
+                </div>
+            </div>
+
+            <!-- 3D Compass with World Map -->
+            <div class="compass-world" id="compassWorld">
+                <!-- All 8 direction markers -->
+                <div class="compass-rose">
+                    <div class="dir-marker n">N</div>
+                    <div class="dir-marker ne">NE</div>
+                    <div class="dir-marker e">E</div>
+                    <div class="dir-marker se">SE</div>
+                    <div class="dir-marker s">S</div>
+                    <div class="dir-marker sw">SW</div>
+                    <div class="dir-marker w">W</div>
+                    <div class="dir-marker nw">NW</div>
+                </div>
+
+                <!-- 3D Needle Assembly -->
+                <div class="needle-3d" id="needle3D">
+                    <div class="north-pointer"></div>
+                    <div class="south-pointer"></div>
+                    <div class="east-west-bar"></div>
+                    <div class="center-sphere"></div>
+                </div>
+            </div>
+
+            <!-- Digital Info -->
+            <div class="info-panel">
+                <div class="heading-row">
+                    <span class="heading-value" id="degreeVal">0</span>
+                    <span class="heading-symbol">°</span>
+                </div>
+                <div class="direction-large" id="dirFull">N</div>
+                
+                <div style="text-align: center; margin: 10px 0;">
+                    <span class="sensor-badge" id="sensorState">📡 Waiting for sensors</span>
+                </div>
+
+                <div class="hint" id="hintMsg">
+                    👆 Tap to activate 3D compass
+                </div>
+
+                <button class="action-btn" id="activateBtn">
+                    🧭 ACTIVATE 3D COMPASS
+                </button>
+
+                <div class="error-box" id="errorMsg"></div>
+            </div>
+        </div>
+
+        <!-- Ad Space -->
+        <div class="ad-space">
+            <div class="ad-label">ADVERTISEMENT</div>
+            <div class="ad-box" id="adContainer">
+                <!-- 
+                    REPLACE WITH YOUR ADSENSE CODE
+                    
+                    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-YOUR_ID"></script>
+                    <ins class="adsbygoogle"
+                        style="display:block"
+                        data-ad-client="ca-pub-YOUR_ID"
+                        data-ad-slot="YOUR_SLOT"
+                        data-ad-format="auto"></ins>
+                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+                -->
+                <div class="ad-placeholder">
+                    📢 YOUR AD HERE
+                    <strong>Add AdSense code to earn</strong>
+                    <span style="font-size: 10px;">(Replace this with your ad code)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            © 2026 • 3D World Compass • All directions • Hold flat
+        </div>
+    </div>
+
+    <script>
+        // Hide loading screen
+        setTimeout(() => {
+            document.getElementById('loading-screen').classList.add('fade-out');
+            setTimeout(() => {
+                document.getElementById('loading-screen').style.display = 'none';
+                document.getElementById('app').style.opacity = '1';
+            }, 800);
+        }, 2200);
+
+        // Professional 3D Compass with all directions
+        (function() {
+            // DOM Elements
+            const needle3D = document.getElementById('needle3D');
+            const compassWorld = document.getElementById('compassWorld');
+            const degreeVal = document.getElementById('degreeVal');
+            const dirFull = document.getElementById('dirFull');
+            const sensorState = document.getElementById('sensorState');
+            const hintMsg = document.getElementById('hintMsg');
+            const activateBtn = document.getElementById('activateBtn');
+            const errorMsg = document.getElementById('errorMsg');
+            const statusBadge = document.getElementById('statusBadge');
+
+            // State
+            let active = false;
+            let currentHeading = 0;
+            let isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            
+            // All 16 cardinal points (for full precision)
+            const cardinalPoints = [
+                { short: 'N', full: 'North' },
+                { short: 'NNE', full: 'North-Northeast' },
+                { short: 'NE', full: 'Northeast' },
+                { short: 'ENE', full: 'East-Northeast' },
+                { short: 'E', full: 'East' },
+                { short: 'ESE', full: 'East-Southeast' },
+                { short: 'SE', full: 'Southeast' },
+                { short: 'SSE', full: 'South-Southeast' },
+                { 
